@@ -1,11 +1,11 @@
 // ScorePulse Service Worker
 // Enables offline functionality and caching
 
-const CACHE_NAME = 'scorepulse-v1.7.8';
+const CACHE_NAME = 'scorepulse-v1.7.9';
 const ASSETS_TO_CACHE = [
-  '/',
-  '/index.html',
-  '/manifest.json'
+  './',
+  './index.html',
+  './manifest.json'
 ];
 
 // Install event - cache assets
@@ -66,7 +66,7 @@ self.addEventListener('fetch', (event) => {
           return response;
         }).catch(() => {
           // Network request failed, return offline page or cached asset
-          return caches.match('/index.html');
+          return caches.match(new URL('./index.html', self.registration.scope).href);
         });
       })
     );

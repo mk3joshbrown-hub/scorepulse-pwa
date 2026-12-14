@@ -1656,7 +1656,7 @@
       <div class="list-card">
         <div class="chart-header">
           <div><h2 class="chart-title">About ScorePulse</h2><div class="chart-sub" id="storageStatusSub">Checking storage...</div></div>
-          <span class="version-badge" id="settingsVersionBadge">v1.7.7</span>
+          <span class="version-badge" id="settingsVersionBadge">v1.7.9</span>
         </div>
         <div class="icon-pack-card">
           <div id="settingsAppIconSlot"></div>
@@ -1672,6 +1672,7 @@
         <div id="iconStatusMsg" class="status-msg" role="status" aria-live="polite"></div>
         <h3 class="chart-title" style="margin-top:16px;">Version History</h3>
         <ul class="changelog-list">
+          <li><strong>v1.7.9:</strong> Fix installed app launch and offline paths for GitHub Pages subfolders.</li>
           <li><strong>v1.7.8:</strong> Move counter ordering controls into the Edit Counter window.</li>
           <li><strong>v1.7.7:</strong> Reorder counters within each group using up/down buttons.</li>
           <li><strong>v1.7.6:</strong> Dark mode moved to Settings and Total Score is larger in the banner.</li>
@@ -1909,7 +1910,7 @@
     (function () {
       'use strict';
 
-      var APP_VERSION = 'v1.7.8';
+      var APP_VERSION = 'v1.7.9';
       var STORAGE_KEY = 'scorepulse_state_v1';
 
       /* ----------------------------------------------------------------------
