@@ -1046,9 +1046,27 @@
 
     .log-main {
       display: flex;
+      flex: 1;
       flex-direction: column;
       gap: 2px;
       min-width: 0;
+    }
+
+    .log-delete-btn {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .log-delete-btn:hover,
+    .log-delete-btn:focus-visible {
+      color: var(--consume);
     }
 
     .log-title {
@@ -1687,6 +1705,8 @@
         <div id="iconStatusMsg" class="status-msg" role="status" aria-live="polite"></div>
         <h3 class="chart-title" style="margin-top:16px;">Version History</h3>
         <ul class="changelog-list">
+          <li><strong>v1.7.14:</strong> Activity Log shows the latest 20 changes; delete an entry to correct mistaken taps, adjustments, or markers.</li>
+          <li><strong>v1.7.13:</strong> Installed app picks up new uploads on next launch instead of staying on an old cached version.</li>
           <li><strong>v1.7.12:</strong> Counter Stats grouped like Counters, sharing expand/collapse state.</li>
           <li><strong>v1.7.11:</strong> Optional lifetime counter totals, independent of resets and score.</li>
           <li><strong>v1.7.10:</strong> Show last backup age and reminders in the banner.</li>
@@ -1937,7 +1957,7 @@
     (function () {
       'use strict';
 
-      var APP_VERSION = 'v1.7.12';
+      var APP_VERSION = 'v1.7.14';
       var STORAGE_KEY = 'scorepulse_state_v1';
 
       /* ----------------------------------------------------------------------
@@ -2442,7 +2462,10 @@
             };
           }),
           markers: Array.isArray(parsed.markers) ? parsed.markers : [],
-          logs: Array.isArray(parsed.logs) ? parsed.logs : []
+          // Every log needs an id so individual entries can be deleted from the Activity Log.
+          logs: (Array.isArray(parsed.logs) ? parsed.logs : [])
+            .filter(function (l) { return l && typeof l === 'object'; })
+            .map(function (l) { return l.id ? l : Object.assign({}, l, { id: uid('log') }); })
         };
       }
 
@@ -2583,6 +2606,7 @@
       function recordCounterCountChange(counter, previousCount, timestamp) {
         if (previousCount === counter.count) return;
         state.logs.push({
+          id: uid('log'),
           timestamp: timestamp,
           type: 'counter-count',
           counterId: counter.id,
@@ -2994,7 +3018,7 @@
         renderLineChart(windowStart, windowEnd);
         renderBarChart(windowStart, windowEnd);
         renderMarkersList();
-        renderActivityLog(windowStart, windowEnd);
+        renderActivityLog();
       }
 
       function calendarDayNumber(date) {
@@ -3558,27 +3582,21 @@
         }).join('');
       }
 
-      function renderActivityLog(windowStart, windowEnd) {
+      var ACTIVITY_LOG_LIMIT = 20;
+
+      function renderActivityLog() {
         var container = document.getElementById('activityLogContainer');
         var subEl = document.getElementById('activityLogSub');
-        var startMs = windowStart ? windowStart.getTime() : -Infinity;
-        var endMs = windowEnd ? windowEnd.getTime() : Infinity;
 
-        subEl.textContent = windowEnd
-          ? ('Events from ' + formatShortRangeLabel(windowStart, windowEnd))
-          : 'Recent events in selected window';
+        subEl.textContent = 'Latest ' + ACTIVITY_LOG_LIMIT + ' changes · Delete to correct mistakes';
 
         var filtered = state.logs
-          .filter(function (l) {
-            var t = new Date(l.timestamp).getTime();
-            return l.type !== 'counter-count' && t >= startMs && t <= endMs;
-          })
-          .slice()
-          .reverse()
-          .slice(0, 40);
+          .filter(function (l) { return l.type !== 'counter-count'; })
+          .slice(-ACTIVITY_LOG_LIMIT)
+          .reverse();
 
         if (filtered.length === 0) {
-          container.innerHTML = '<div style="font-size: 0.82rem; color: var(--text-secondary); padding: 8px 0;">No activity recorded in this timeframe.</div>';
+          container.innerHTML = '<div style="font-size: 0.82rem; color: var(--text-secondary); padding: 8px 0;">No activity recorded yet.</div>';
           return;
         }
 
@@ -3607,9 +3625,76 @@
                 '<div class="log-meta">' + escapeHtml(l.groupName) + ' · ' + formatShortDateTime(l.timestamp) + ' · Score: ' + formatPlainSigned(l.resultingTotalScore) + '</div>' +
               '</div>' +
               deltaBadge +
+              '<button type="button" class="log-delete-btn" data-action="delete-log" data-log-id="' + escapeHtml(l.id) + '" ' +
+                'title="Delete this entry" aria-label="Delete ' + escapeHtml(l.counterName) + ', ' + escapeHtml(formatShortDateTime(l.timestamp)) + '">' +
+                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6M14 11v6M9 6V4h6v2"></path></svg>' +
+              '</button>' +
             '</div>'
           );
         }).join('');
+      }
+
+      /* ----------------------------------------------------------------------
+         Activity Deletion (corrects mistaken entries)
+         ---------------------------------------------------------------------- */
+      function deleteLogEntry(logId) {
+        var index = state.logs.findIndex(function (l) { return l.id === logId; });
+        if (index === -1) return;
+        var log = state.logs[index];
+        if (log.type !== 'counter' && log.type !== 'manual' && log.type !== 'marker') return;
+
+        cloneForUndo('Deleted: ' + (log.counterName || 'Activity'));
+
+        var laterLogs = state.logs.slice(index + 1);
+        var scoreChange = 0;
+
+        if (log.type === 'counter') {
+          var tapDelta = Number(log.counterDelta) || 0;
+          var counter = state.counters.find(function (c) { return c.id === log.counterId; });
+          // A later Marker or manual count edit reset the count, so only the points can be reversed safely.
+          var countResetLater = laterLogs.some(function (l) {
+            return l.type === 'marker' || (l.type === 'counter-count' && l.counterId === log.counterId);
+          });
+
+          if (counter && !countResetLater) {
+            var oldCount = counter.count;
+            counter.count = Math.max(0, oldCount - tapDelta);
+            var countChange = counter.count - oldCount;
+            var direction = counter.mode === 'earn' ? 1 : -1;
+            scoreChange = (calcWholePoints(counter.count, counter.tapsPerPoint, counter.pointsPerFull) -
+              calcWholePoints(oldCount, counter.tapsPerPoint, counter.pointsPerFull)) * direction;
+            laterLogs.forEach(function (l) {
+              if (l.counterId === counter.id && Number.isFinite(l.resultingCounterCount)) {
+                l.resultingCounterCount = Math.max(0, l.resultingCounterCount + countChange);
+              }
+            });
+          } else {
+            scoreChange = -(Number(log.scoreDelta) || 0);
+          }
+
+          if (counter && counter.lifetimeTracking && Number.isSafeInteger(counter.lifetimeCount)) {
+            counter.lifetimeCount = Math.max(0, counter.lifetimeCount - tapDelta);
+          }
+        } else if (log.type === 'manual') {
+          scoreChange = -(Number(log.scoreDelta) || 0);
+        } else {
+          state.markers = state.markers.filter(function (m) { return m.id !== log.markerId; });
+          if (state.selectedMarkerId === log.markerId) {
+            state.selectedMarkerId = state.markers.length ? state.markers[state.markers.length - 1].id : '';
+          }
+        }
+
+        if (scoreChange !== 0) {
+          state.totalScore += scoreChange;
+          laterLogs.forEach(function (l) {
+            if (Number.isFinite(l.resultingTotalScore)) l.resultingTotalScore += scoreChange;
+          });
+        }
+        state.logs.splice(index, 1);
+
+        triggerHaptic(20);
+        saveState();
+        renderAll(scoreChange !== 0);
       }
 
       /* ----------------------------------------------------------------------
@@ -3823,6 +3908,8 @@
             openCounterModal('', '');
           } else if (action === 'open-new-marker') {
             openMarkerModal();
+          } else if (action === 'delete-log') {
+            deleteLogEntry(target.dataset.logId);
           } else if (action === 'perform-undo') {
             performUndo();
           } else if (action === 'close-modal') {
@@ -4204,10 +4291,25 @@
 
       // PWA Service Worker Registration
       if ('serviceWorker' in navigator) {
+        // Reload once when an updated worker takes over, so the new version shows without a second relaunch.
+        var hadSwController = !!navigator.serviceWorker.controller;
+        var swReloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function() {
+          if (!hadSwController || swReloading) return;
+          swReloading = true;
+          window.location.reload();
+        });
         window.addEventListener('load', function() {
-          navigator.serviceWorker.register('service-worker.js')
+          navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' })
             .then(function(registration) {
               console.log('✅ Service Worker registered:', registration);
+              document.addEventListener('visibilitychange', function() {
+                if (document.visibilityState === 'visible') {
+                  registration.update().catch(function(error) {
+                    console.warn('Service Worker update check failed:', error);
+                  });
+                }
+              });
             })
             .catch(function(error) {
               console.log('❌ Service Worker registration failed:', error);

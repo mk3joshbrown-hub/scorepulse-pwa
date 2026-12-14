@@ -1,7 +1,7 @@
 // ScorePulse Service Worker
 // Enables offline functionality and caching
 
-const CACHE_NAME = 'scorepulse-v1.7.12';
+const CACHE_NAME = 'scorepulse-v1.7.14';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       console.log('Service Worker: Caching assets');
-      return cache.addAll(ASSETS_TO_CACHE);
+      // Bypass the HTTP cache so a new version never re-caches stale files.
+      return cache.addAll(ASSETS_TO_CACHE.map((url) => new Request(url, { cache: 'reload' })));
     })
   );
   self.skipWaiting();
@@ -43,7 +44,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For GET requests, use cache-first strategy
+  // App launches/navigations are network-first so uploads appear immediately; the cache is the offline fallback.
+  if (event.request.mode === 'navigate') {
+    const fallbackUrl = new URL('./index.html', self.registration.scope).href;
+    event.respondWith(
+      fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((response) => {
+        if (response.redirected) {
+          return Response.redirect(response.url, 302);
+        }
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(event.request).then((cached) => cached || caches.match(fallbackUrl)))
+    );
+    return;
+  }
+
+  // Other GET requests use a cache-first strategy
   if (event.request.method === 'GET') {
     event.respondWith(
       caches.match(event.request).then((response) => {
