@@ -938,13 +938,12 @@
       margin-bottom: 12px;
     }
 
-    .counter-stats-grid {
-      display: grid;
-      gap: 8px;
+    .group-body.counter-stats-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     @media (min-width: 640px) {
-      .counter-stats-grid {
+      .group-body.counter-stats-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
@@ -1545,7 +1544,7 @@
       <button type="button" class="btn btn-secondary btn-sm counter-stats-toggle" id="counterStatsToggle"
         data-action="toggle-counter-stats" aria-controls="counterStatsPanel" aria-expanded="false">Counter Stats</button>
       <div id="counterStatsPanel" hidden>
-        <div class="counter-stats-grid" id="counterStatsGrid"></div>
+        <div id="counterStatsGrid"></div>
       </div>
 
       <div id="statsOverview">
@@ -1672,7 +1671,7 @@
       <div class="list-card">
         <div class="chart-header">
           <div><h2 class="chart-title">About ScorePulse</h2><div class="chart-sub" id="storageStatusSub">Checking storage...</div></div>
-          <span class="version-badge" id="settingsVersionBadge">v1.7.10</span>
+          <span class="version-badge" id="settingsVersionBadge">v1.7.11</span>
         </div>
         <div class="icon-pack-card">
           <div id="settingsAppIconSlot"></div>
@@ -1688,6 +1687,8 @@
         <div id="iconStatusMsg" class="status-msg" role="status" aria-live="polite"></div>
         <h3 class="chart-title" style="margin-top:16px;">Version History</h3>
         <ul class="changelog-list">
+          <li><strong>v1.7.12:</strong> Counter Stats grouped like Counters, sharing expand/collapse state.</li>
+          <li><strong>v1.7.11:</strong> Optional lifetime counter totals, independent of resets and score.</li>
           <li><strong>v1.7.10:</strong> Show last backup age and reminders in the banner.</li>
           <li><strong>v1.7.9:</strong> Fix installed app launch and offline paths for GitHub Pages subfolders.</li>
           <li><strong>v1.7.8:</strong> Move counter ordering controls into the Edit Counter window.</li>
@@ -1845,6 +1846,15 @@
           <div class="helper-text">Quick buttons shown below −/+ (defaults to +2 and +3).</div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="counterLifetimeEnabledInput">
+            <input type="checkbox" id="counterLifetimeEnabledInput" /> Track lifetime count
+          </label>
+          <label class="form-label" for="counterLifetimeCountInput">Lifetime total</label>
+          <input type="number" id="counterLifetimeCountInput" class="form-input" min="0" max="9007199254740991" step="1" disabled required aria-describedby="counterLifetimeHelp" />
+          <div class="helper-text" id="counterLifetimeHelp">Starts at the current count. Plus/minus taps update it while enabled; resets and manual current-count edits do not. Disabling hides it and pauses tracking without erasing it. Lifetime edits never change the current count or score.</div>
+        </div>
+
         <div class="form-group" id="counterCurrentValGroup" style="display: none;">
           <label class="form-label" for="counterCurrentValInput">Current Counter Total (min 0)</label>
           <input type="number" id="counterCurrentValInput" class="form-input" min="0" step="1" value="0" />
@@ -1927,7 +1937,7 @@
     (function () {
       'use strict';
 
-      var APP_VERSION = 'v1.7.10';
+      var APP_VERSION = 'v1.7.12';
       var STORAGE_KEY = 'scorepulse_state_v1';
 
       /* ----------------------------------------------------------------------
@@ -2425,7 +2435,10 @@
               tapsPerPoint: Math.max(1, Math.trunc(Number(c.tapsPerPoint) || 1)),
               pointsPerFull: Math.max(1, Math.trunc(Number(c.pointsPerFull) || 1)),
               quickAdds: qAdds.length > 0 ? qAdds : [2, 3],
-              count: Math.max(0, Math.trunc(Number(c.count) || 0))
+              count: Math.max(0, Math.trunc(Number(c.count) || 0)),
+              lifetimeTracking: c.lifetimeTracking === true,
+              lifetimeCount: Number.isSafeInteger(c.lifetimeCount) && c.lifetimeCount >= 0
+                ? c.lifetimeCount : c.lifetimeTracking === true ? Math.max(0, Math.trunc(Number(c.count) || 0)) : null
             };
           }),
           markers: Array.isArray(parsed.markers) ? parsed.markers : [],
@@ -2534,6 +2547,9 @@
         var scoreDelta = wholeDiff * direction;
 
         counter.count = newCount;
+        if (counter.lifetimeTracking) {
+          counter.lifetimeCount = Math.max(0, (counter.lifetimeCount === null ? oldCount : counter.lifetimeCount) + actualDelta);
+        }
         state.totalScore += scoreDelta;
 
         state.logs.push({
@@ -2692,6 +2708,19 @@
       /* ----------------------------------------------------------------------
          Rendering: Counters & Groups View (2 Counters Per Row)
          ---------------------------------------------------------------------- */
+      function groupToggleHtml(group, counterCount) {
+        return '<button type="button" class="group-title-btn" data-action="toggle-group" data-group-id="' + escapeHtml(group.id) + '" aria-expanded="' + (!group.collapsed) + '">' +
+            '<svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
+            '<span class="group-name">' + escapeHtml(group.name) + '</span>' +
+            '<span class="group-count-badge">' + counterCount + '</span>' +
+          '</button>';
+      }
+
+      function groupCardOpenHtml(group) {
+        var groupColour = normalizeColour(group.colour);
+        return '<div class="group-card ' + (group.collapsed ? 'collapsed' : '') + '" style="' + (groupColour ? '--group-colour: ' + groupColour + ';' : '') + '" data-group-id="' + escapeHtml(group.id) + '">';
+      }
+
       function renderCountersView() {
         var container = document.getElementById('groupsContainer');
 
@@ -2709,17 +2738,11 @@
 
         state.groups.forEach(function (group, gIdx) {
           var groupCounters = state.counters.filter(function (c) { return c.groupId === group.id; });
-          var collapsedClass = group.collapsed ? 'collapsed' : '';
-          var groupColour = normalizeColour(group.colour);
 
           html +=
-            '<div class="group-card ' + collapsedClass + '" style="' + (groupColour ? '--group-colour: ' + groupColour + ';' : '') + '" data-group-id="' + escapeHtml(group.id) + '">' +
+            groupCardOpenHtml(group) +
               '<div class="group-header">' +
-                '<button type="button" class="group-title-btn" data-action="toggle-group" data-group-id="' + escapeHtml(group.id) + '">' +
-                  '<svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
-                  '<span class="group-name">' + escapeHtml(group.name) + '</span>' +
-                  '<span class="group-count-badge">' + groupCounters.length + '</span>' +
-                '</button>' +
+                groupToggleHtml(group, groupCounters.length) +
                 '<div class="group-controls">' +
                   '<button type="button" class="group-mini-btn" data-action="add-counter-in-group" data-group-id="' + escapeHtml(group.id) + '" title="Add counter to group" aria-label="Add Counter">+</button>' +
                   '<button type="button" class="group-mini-btn" data-action="move-group-up" data-group-id="' + escapeHtml(group.id) + '" ' + (gIdx === 0 ? 'disabled' : '') + ' title="Move up" aria-label="Move group up">↑</button>' +
@@ -2797,6 +2820,7 @@
 
                     '<div class="counter-meta">' +
                       'Score: <strong style="color: ' + (isEarn ? 'var(--earn)' : 'var(--consume)') + ';">' + (wholePts === 0 ? '0' : signedWhole) + ' pt' + (wholePts === 1 ? '' : 's') + '</strong>' +
+                      (c.lifetimeTracking ? ' <span title="Lifetime count" aria-label="Lifetime count: ' + c.lifetimeCount + '">(' + c.lifetimeCount + ')</span>' : '') +
                     '</div>' +
                   '</div>' +
 
@@ -3079,9 +3103,7 @@
         var now = Date.now();
         var endMs = windowEnd ? Math.min(windowEnd.getTime(), now) : now;
         var history = new Map();
-        var groupNames = new Map();
         state.counters.forEach(function (counter) { history.set(counter.id, []); });
-        state.groups.forEach(function (group) { groupNames.set(group.id, group.name); });
 
         state.logs.forEach(function (log) {
           if ((log.type !== 'counter' && log.type !== 'counter-count') || !history.has(log.counterId)) return;
@@ -3100,7 +3122,7 @@
           });
         });
 
-        grid.innerHTML = state.counters.map(function (counter) {
+        function statCardHtml(counter) {
           var summary = summarizeCounterHistory(counter, history.get(counter.id), windowStart, endMs);
           var isEarn = counter.mode === 'earn';
           var colour = normalizeColour(counter.colour) || (isEarn ? 'var(--earn)' : 'var(--consume)');
@@ -3118,8 +3140,7 @@
             ? '<span class="counter-stat-note">Next pt: ' + calcUnconsumedTaps(counter.count, counter.tapsPerPoint) + '/' + counter.tapsPerPoint + '</span>' : '';
 
           return '<article class="counter-stat-card" style="--counter-stat-colour: ' + colour + ';">' +
-            '<div class="counter-stat-header"><div><h3 class="counter-stat-title">' + escapeHtml(counter.name) + '</h3>' +
-            '<span class="counter-stat-note">' + escapeHtml(groupNames.get(counter.groupId) || 'General') + '</span></div>' +
+            '<div class="counter-stat-header"><div><h3 class="counter-stat-title">' + escapeHtml(counter.name) + '</h3></div>' +
             '<span class="badge ' + (isEarn ? 'badge-earn">Earn' : 'badge-consume">Spend') + '</span></div>' +
             '<div class="counter-stat-trend"><div><strong class="counter-stat-count">' + counter.count + '</strong>' +
             '<span class="counter-stat-note">Current count</span>' + progress + endCount + '</div>' +
@@ -3132,7 +3153,26 @@
               '<div><dt class="counter-stat-note">Average per day</dt><dd>' + avg + '</dd></div>' +
               '<div><dt class="counter-stat-note">Busiest day</dt><dd>' + busiest + '</dd></div>' +
             '</dl></article>';
+        }
+
+        var groupIds = new Set();
+        var html = state.groups.map(function (group) {
+          groupIds.add(group.id);
+          var groupCounters = state.counters.filter(function (c) { return c.groupId === group.id; });
+          return groupCardOpenHtml(group) +
+            '<div class="group-header">' + groupToggleHtml(group, groupCounters.length) + '</div>' +
+            '<div class="group-body counter-stats-grid">' +
+              (groupCounters.length ? groupCounters.map(statCardHtml).join('') : '<div class="group-empty-msg">No counters in this group.</div>') +
+            '</div></div>';
         }).join('');
+
+        var ungrouped = state.counters.filter(function (c) { return !groupIds.has(c.groupId); });
+        if (ungrouped.length) {
+          html += '<div class="group-card"><div class="group-header"><span class="group-name">Ungrouped</span>' +
+            '<span class="group-count-badge">' + ungrouped.length + '</span></div>' +
+            '<div class="group-body counter-stats-grid">' + ungrouped.map(statCardHtml).join('') + '</div></div>';
+        }
+        grid.innerHTML = html;
       }
 
       /* ----------------------------------------------------------------------
@@ -3680,6 +3720,9 @@
           document.getElementById('counterPointsPerFullInput').value = c.pointsPerFull;
           document.getElementById('counterQuickAddsInput').value = (c.quickAdds || [2, 3]).join(', ');
           document.getElementById('counterCurrentValInput').value = c.count;
+          document.getElementById('counterLifetimeEnabledInput').checked = c.lifetimeTracking === true;
+          document.getElementById('counterLifetimeCountInput').value = c.lifetimeCount === null || c.lifetimeCount === undefined
+            ? (c.lifetimeTracking ? c.count : '') : c.lifetimeCount;
           updateCounterOrderControls(c.id);
         } else {
           groupSelect.value = preselectGroupId || state.groups[0].id;
@@ -3690,9 +3733,12 @@
           document.getElementById('counterPointsPerFullInput').value = 1;
           document.getElementById('counterQuickAddsInput').value = '2, 3';
           document.getElementById('counterCurrentValInput').value = 0;
+          document.getElementById('counterLifetimeEnabledInput').checked = false;
+          document.getElementById('counterLifetimeCountInput').value = '';
           document.getElementById('counterOrderPosition').textContent = '';
         }
 
+        document.getElementById('counterLifetimeCountInput').disabled = !document.getElementById('counterLifetimeEnabledInput').checked;
         openModal('counterModal');
         setTimeout(function () { document.getElementById('counterNameInput').focus(); }, 50);
       }
@@ -3787,6 +3833,9 @@
               grp.collapsed = !grp.collapsed;
               saveState();
               renderCountersView();
+              if (state.activeView === 'stats') {
+                renderStatsView();
+              }
             }
           } else if (action === 'add-counter-in-group') {
             openCounterModal('', target.dataset.groupId);
@@ -3954,6 +4003,14 @@
           if (editId) updateCounterOrderControls(editId);
         });
 
+        document.getElementById('counterLifetimeEnabledInput').addEventListener('change', function (e) {
+          var input = document.getElementById('counterLifetimeCountInput');
+          input.disabled = !e.target.checked;
+          if (e.target.checked && input.value === '') {
+            input.value = document.getElementById('counterCurrentValInput').value;
+          }
+        });
+
         document.getElementById('groupForm').addEventListener('submit', function (e) {
           e.preventDefault();
           var editId = document.getElementById('groupEditId').value;
@@ -3992,6 +4049,9 @@
             ? quickRaw.split(',').map(function (s) { return Math.trunc(Number(s.trim())); }).filter(function (n) { return n > 1 && n <= 1000; })
             : [2, 3];
           var finalQuickAdds = quickAdds.length > 0 ? quickAdds : [2, 3];
+          var lifetimeTracking = document.getElementById('counterLifetimeEnabledInput').checked;
+          var lifetimeRaw = document.getElementById('counterLifetimeCountInput').value;
+          var lifetimeCount = lifetimeRaw === '' ? null : Number(lifetimeRaw);
 
           if (!name || !groupId) return;
 
@@ -4005,6 +4065,8 @@
               c.tapsPerPoint = tapsPerPoint;
               c.pointsPerFull = pointsPerFull;
               c.quickAdds = finalQuickAdds;
+              c.lifetimeTracking = lifetimeTracking;
+              c.lifetimeCount = lifetimeTracking ? lifetimeCount : c.lifetimeCount;
               var previousCount = c.count;
               c.count = Math.max(0, Math.trunc(Number(document.getElementById('counterCurrentValInput').value) || 0));
               recordCounterCountChange(c, previousCount, new Date().toISOString());
@@ -4019,7 +4081,9 @@
               tapsPerPoint: tapsPerPoint,
               pointsPerFull: pointsPerFull,
               quickAdds: finalQuickAdds,
-              count: 0
+              count: 0,
+              lifetimeTracking: lifetimeTracking,
+              lifetimeCount: lifetimeTracking ? lifetimeCount : null
             });
           }
 
