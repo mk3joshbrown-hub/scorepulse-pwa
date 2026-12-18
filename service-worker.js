@@ -1,11 +1,14 @@
 // ScorePulse Service Worker
 // Enables offline functionality and caching
 
-const CACHE_NAME = 'scorepulse-v1.7.14';
+const CACHE_NAME = 'scorepulse-v1.7.18';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png'
 ];
 
 // Install event - cache assets

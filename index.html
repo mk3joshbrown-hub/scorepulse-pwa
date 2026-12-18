@@ -10,6 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="ScorePulse" />
   <meta name="description" content="Track your scores, counters, and game points with an elegant dark-themed app" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230b1120'/%3E%3Cpath d='M16 68 H36 L48 34 L62 96 L76 52 L86 68 H112' fill='none' stroke='%2322d3ee' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='14' y='44' width='20' height='40' rx='10' fill='%2310b981'/%3E%3Crect x='94' y='44' width='20' height='40' rx='10' fill='%23f43f5e'/%3E%3Crect x='40' y='36' width='22' height='56' rx='6' fill='%23131c31' stroke='%2338bdf8' stroke-width='2'/%3E%3Crect x='66' y='36' width='22' height='56' rx='6' fill='%23131c31' stroke='%2338bdf8' stroke-width='2'/%3E%3C/svg%3E" />
   <title>ScorePulse — Counter & Score Tracker</title>
 
@@ -1069,6 +1070,15 @@
       color: var(--consume);
     }
 
+    .marker-delete-armed {
+      width: auto !important;
+      padding: 0 8px;
+      background: var(--consume) !important;
+      color: #fff !important;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+
     .log-title {
       font-size: 0.86rem;
       font-weight: 700;
@@ -1101,7 +1111,7 @@
       color: var(--text-primary);
     }
 
-    .icon-pack-card {
+    .app-icon-card {
       display: flex;
       align-items: center;
       gap: 14px;
@@ -1689,22 +1699,20 @@
       <div class="list-card">
         <div class="chart-header">
           <div><h2 class="chart-title">About ScorePulse</h2><div class="chart-sub" id="storageStatusSub">Checking storage...</div></div>
-          <span class="version-badge" id="settingsVersionBadge">v1.7.11</span>
+          <span class="version-badge" id="settingsVersionBadge">v1.7.18</span>
         </div>
-        <div class="icon-pack-card">
+        <div class="app-icon-card">
           <div id="settingsAppIconSlot"></div>
           <div style="min-width:0; flex:1;">
             <div style="font-size:0.88rem; font-weight:800; color:var(--text-primary);">ScorePulse Counter Badge</div>
-            <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">Vector SVG icon for APK packaging</div>
           </div>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary" data-action="download-icon-svg">Download Icon SVG</button>
-          <button type="button" class="btn btn-secondary" data-action="copy-icon-svg">Copy Icon SVG</button>
-        </div>
-        <div id="iconStatusMsg" class="status-msg" role="status" aria-live="polite"></div>
         <h3 class="chart-title" style="margin-top:16px;">Version History</h3>
         <ul class="changelog-list">
+          <li><strong>v1.7.18:</strong> Opening score is treated as a starting balance; manual corrections stay out of activity charts.</li>
+          <li><strong>v1.7.17:</strong> ScorePulse is PWA-only; removed native app packaging tools.</li>
+          <li><strong>v1.7.16:</strong> PWA: proper PNG app icons so Chrome can install ScorePulse as an app (one window, no new tab per launch); open tabs stay in sync.</li>
+          <li><strong>v1.7.15:</strong> Deleting a marker now needs two deliberate taps, with Undo, from both the Markers list and Activity Log.</li>
           <li><strong>v1.7.14:</strong> Activity Log shows the latest 20 changes; delete an entry to correct mistaken taps, adjustments, or markers.</li>
           <li><strong>v1.7.13:</strong> Installed app picks up new uploads on next launch instead of staying on an old cached version.</li>
           <li><strong>v1.7.12:</strong> Counter Stats grouped like Counters, sharing expand/collapse state.</li>
@@ -1719,7 +1727,7 @@
           <li><strong>v1.7.3:</strong> Per-group setting to start Expanded, Collapsed, or remember its last state on app launch.</li>
           <li><strong>v1.7.2:</strong> Simple preset colour palettes with a Default option for counters and groups.</li>
           <li><strong>v1.7.1:</strong> Optional counter top-border and group colours, saved in backups. Earn/Consume colours are unchanged.</li>
-          <li><strong>v1.7.0:</strong> Embedded custom ScorePulse SVG app icon plus SVG download/copy for APK builds.</li>
+          <li><strong>v1.7.0:</strong> Embedded custom ScorePulse SVG app icon.</li>
           <li><strong>v1.6.1:</strong> Header Undo, safe storage fallback, and delegated tap handlers.</li>
           <li><strong>v1.6.0:</strong> Startup diagnostics, state sanitizer, and delegated event architecture.</li>
           <li><strong>v1.5.0:</strong> Visible version badge, Settings changelog and JSON export version tag.</li>
@@ -1957,7 +1965,7 @@
     (function () {
       'use strict';
 
-      var APP_VERSION = 'v1.7.14';
+      var APP_VERSION = 'v1.7.18';
       var STORAGE_KEY = 'scorepulse_state_v1';
 
       /* ----------------------------------------------------------------------
@@ -2037,64 +2045,8 @@
         }
       }
 
-      function showIconStatus(message, isError) {
-        var el = document.getElementById('iconStatusMsg');
-        if (!el) return;
-        el.textContent = message;
-        el.className = 'status-msg show ' + (isError ? 'err' : 'ok');
-      }
-
-      function downloadIconSvgFile() {
-        try {
-          var svgMarkup = buildScorePulseIconSvg('', 'ScorePulse App Icon');
-          var blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-          var url = URL.createObjectURL(blob);
-          var a = document.createElement('a');
-          a.href = url;
-          a.download = 'scorepulse-icon-' + APP_VERSION + '.svg';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-          showIconStatus('Downloaded scorepulse-icon-' + APP_VERSION + '.svg for APK packaging.', false);
-        } catch (err) {
-          showIconStatus('Icon download failed: ' + err.message, true);
-        }
-      }
-
-      function copyIconSvgMarkup() {
-        var svgMarkup = buildScorePulseIconSvg('', 'ScorePulse App Icon');
-        try {
-          var tempArea = document.createElement('textarea');
-          tempArea.value = svgMarkup;
-          tempArea.setAttribute('readonly', '');
-          tempArea.style.position = 'fixed';
-          tempArea.style.opacity = '0';
-          document.body.appendChild(tempArea);
-          tempArea.select();
-          var copied = document.execCommand('copy');
-          document.body.removeChild(tempArea);
-          if (copied) {
-            showIconStatus('Copied ScorePulse SVG icon code to clipboard.', false);
-            return;
-          }
-        } catch (e) {
-          // Fallback to clipboard API below
-        }
-
-        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(svgMarkup).then(function () {
-            showIconStatus('Copied ScorePulse SVG icon code to clipboard.', false);
-          }, function () {
-            showIconStatus('Could not copy SVG automatically on this device.', true);
-          });
-        } else {
-          showIconStatus('Could not copy SVG automatically on this device.', true);
-        }
-      }
-
       /* ----------------------------------------------------------------------
-         Safe Storage Wrapper (Falls back to memory if file:// or WebView blocks localStorage)
+         Safe Storage Wrapper (Falls back to memory when localStorage is unavailable)
          ---------------------------------------------------------------------- */
       var storageAvailable = false;
       var memoryFallback = null;
@@ -2362,7 +2314,8 @@
               preservedUnitsTotal: 0
             }
           ],
-          logs: logs
+          logs: logs,
+          manualBaselineMigrationDone: true
         };
       }
 
@@ -2423,10 +2376,26 @@
           return createDefaultState();
         }
         var defRange = defaultRangeDates();
+        var logs = (Array.isArray(parsed.logs) ? parsed.logs : [])
+          .filter(function (l) { return l && typeof l === 'object'; })
+          .map(function (l) { return l.id ? l : Object.assign({}, l, { id: uid('log') }); });
+        if (parsed.manualBaselineMigrationDone !== true && !logs.some(function (l) { return l.type === 'baseline'; })) {
+          var firstScoreLog = logs.filter(function (l) {
+            return l.type === 'counter' || l.type === 'manual';
+          }).sort(function (a, b) {
+            return new Date(a.timestamp) - new Date(b.timestamp);
+          })[0];
+          if (firstScoreLog && firstScoreLog.type === 'manual') {
+            firstScoreLog.type = 'baseline';
+            firstScoreLog.counterName = 'Opening Balance';
+            firstScoreLog.groupName = 'Starting Score';
+          }
+        }
         return {
           theme: parsed.theme === 'light' ? 'light' : 'dark',
           lastBackupAt: typeof parsed.lastBackupAt === 'string' && Number.isFinite(Date.parse(parsed.lastBackupAt)) &&
             Date.parse(parsed.lastBackupAt) <= Date.now() ? parsed.lastBackupAt : null,
+          manualBaselineMigrationDone: true,
           totalScore: Math.trunc(Number(parsed.totalScore) || 0),
           activeView: ['counters', 'stats', 'settings'].indexOf(parsed.activeView) !== -1 ? parsed.activeView : 'counters',
           selectedTimeframe: ['today', 'week', 'month', 'marker', 'range', 'all'].indexOf(parsed.selectedTimeframe) !== -1 ? parsed.selectedTimeframe : 'today',
@@ -2463,9 +2432,7 @@
           }),
           markers: Array.isArray(parsed.markers) ? parsed.markers : [],
           // Every log needs an id so individual entries can be deleted from the Activity Log.
-          logs: (Array.isArray(parsed.logs) ? parsed.logs : [])
-            .filter(function (l) { return l && typeof l === 'object'; })
-            .map(function (l) { return l.id ? l : Object.assign({}, l, { id: uid('log') }); })
+          logs: logs
         };
       }
 
@@ -2490,6 +2457,25 @@
         } catch (err) {
           // Ignore storage quota errors
         }
+      }
+
+      // If ScorePulse is open in more than one tab, adopt the newest saved state so an older tab
+      // can never overwrite newer changes. Undo is cleared because its snapshot is now stale.
+      function syncStateFromStorage(raw) {
+        if (!raw || raw === JSON.stringify(state)) return;
+        try {
+          var activeView = state.activeView;
+          state = normalizeState(JSON.parse(raw));
+          state.activeView = activeView;
+        } catch (err) {
+          return;
+        }
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        var undoToast = document.getElementById('undoToast');
+        if (undoToast) undoToast.classList.remove('visible');
+        updateUndoButtons();
+        renderAll(false);
       }
 
       function updateUndoButtons() {
@@ -2882,6 +2868,7 @@
         var consumed = 0;
 
         state.logs.forEach(function (log) {
+          if (log.type !== 'counter') return;
           var t = new Date(log.timestamp).getTime();
           if (isNaN(t) || t < startMs || t > endMs) return;
           var d = Number(log.scoreDelta) || 0;
@@ -3226,15 +3213,24 @@
         var baselineScore = 0;
         var lastKnownScoreInWindow = null;
         var inWindowLogs = [];
+        var openingBalance = sortedLogs.find(function (log) { return log.type === 'baseline'; });
+        var openingBalanceIsFirstScore = openingBalance && !sortedLogs.some(function (log) {
+          return new Date(log.timestamp).getTime() < new Date(openingBalance.timestamp).getTime() &&
+            (log.type === 'counter' || log.type === 'manual');
+        });
         sortedLogs.forEach(function (log) {
           var t = new Date(log.timestamp).getTime();
           if (t < startMs) {
             baselineScore = Number(log.resultingTotalScore) || 0;
           } else if (t <= endMs) {
+            if (openingBalanceIsFirstScore && log.type === 'marker' &&
+                t < new Date(openingBalance.timestamp).getTime()) return;
             inWindowLogs.push(log);
             lastKnownScoreInWindow = Number(log.resultingTotalScore) || 0;
           }
         });
+        var startsAtOpeningBalance = openingBalanceIsFirstScore &&
+          inWindowLogs.indexOf(openingBalance) !== -1;
 
         var nowMs = Date.now();
         var endOfDayMs = dayStartObj
@@ -3247,12 +3243,14 @@
             ? 'today'
             : dayStartObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
           subEl.textContent = 'Intra-day progression across ' + dayLabel + ' (00:00 – 23:59)';
-          points.push({ time: startMs, score: baselineScore, label: '00:00' });
+          if (!startsAtOpeningBalance) {
+            points.push({ time: startMs, score: baselineScore, label: '00:00' });
+          }
         } else {
           subEl.textContent = windowEnd
             ? ('Trajectory across ' + formatShortRangeLabel(windowStart, windowEnd))
             : 'Trajectory & marker checkpoints';
-          if (windowStart) {
+          if (windowStart && !startsAtOpeningBalance) {
             points.push({ time: startMs, score: baselineScore, label: 'Start' });
           }
         }
@@ -3293,8 +3291,9 @@
           : (windowEnd ? Math.max(endMs, minT + 1000) : Math.max(points[points.length - 1].time, minT + 1000));
 
         var scores = points.map(function (p) { return p.score; });
-        var minS = Math.min.apply(null, [0].concat(scores));
-        var maxS = Math.max.apply(null, [0].concat(scores));
+        var scaleScores = openingBalanceIsFirstScore ? scores : [0].concat(scores);
+        var minS = Math.min.apply(null, scaleScores);
+        var maxS = Math.max.apply(null, scaleScores);
         if (minS === maxS) {
           minS -= 2;
           maxS += 2;
@@ -3307,6 +3306,7 @@
         function mapX(t) { return padL + ((t - minT) / (maxT - minT)) * plotW; }
         function mapY(s) { return padT + plotH - ((s - minS) / (maxS - minS)) * plotH; }
 
+        var zeroVisible = minS <= 0 && maxS >= 0;
         var zeroY = mapY(0);
 
         var pathCoords = '';
@@ -3327,7 +3327,8 @@
             .join(' ');
         }
 
-        var areaCoords = pathCoords + ' L ' + mapX(points[points.length - 1].time).toFixed(1) + ' ' + zeroY.toFixed(1) + ' L ' + mapX(points[0].time).toFixed(1) + ' ' + zeroY.toFixed(1) + ' Z';
+        var areaBaseY = zeroVisible ? zeroY : H - padB;
+        var areaCoords = pathCoords + ' L ' + mapX(points[points.length - 1].time).toFixed(1) + ' ' + areaBaseY.toFixed(1) + ' L ' + mapX(points[0].time).toFixed(1) + ' ' + areaBaseY.toFixed(1) + ' Z';
 
         var markersSvg = '';
         state.markers.forEach(function (m) {
@@ -3384,10 +3385,10 @@
               '</linearGradient>' +
             '</defs>' +
             '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W - padR) + '" y2="' + padT + '" stroke="rgba(148,163,184,0.14)" stroke-width="1" />' +
-            '<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="rgba(148,163,184,0.45)" stroke-width="1.2" stroke-dasharray="3 3" />' +
+            (zeroVisible ? '<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="rgba(148,163,184,0.45)" stroke-width="1.2" stroke-dasharray="3 3" />' : '') +
             '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="rgba(148,163,184,0.14)" stroke-width="1" />' +
             '<text x="' + (padL - 6) + '" y="' + (padT + 4) + '" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="end">' + formatSigned(maxS) + '</text>' +
-            '<text x="' + (padL - 6) + '" y="' + zeroY.toFixed(1) + '" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="end">0</text>' +
+            '<text x="' + (padL - 6) + '" y="' + (zeroVisible ? zeroY : mapY((minS + maxS) / 2)).toFixed(1) + '" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="end">' + (zeroVisible ? '0' : formatSigned((minS + maxS) / 2)) + '</text>' +
             '<text x="' + (padL - 6) + '" y="' + (H - padB) + '" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="end">' + formatSigned(minS) + '</text>' +
             '<path d="' + areaCoords + '" fill="url(#scoreAreaGrad)" />' +
             '<path d="' + pathCoords + '" fill="none" stroke="#3b82f6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />' +
@@ -3438,7 +3439,7 @@
           }
 
           state.logs.forEach(function (log) {
-            if (log.type === 'counter-count') return;
+            if (log.type !== 'counter') return;
             var d = new Date(log.timestamp);
             var t = d.getTime();
             if (isNaN(t) || t < startMs || t > endMs) return;
@@ -3475,7 +3476,7 @@
           }
 
           state.logs.forEach(function (log) {
-            if (log.type === 'counter-count') return;
+            if (log.type !== 'counter') return;
             var d = new Date(log.timestamp);
             var t = d.getTime();
             if (isNaN(t) || t < startMs || t > endMs) return;
@@ -3575,7 +3576,7 @@
               '<div style="display: flex; align-items: center; gap: 6px;">' +
                 '<span class="log-delta" style="color: ' + netColor + ';">' + formatSigned(metrics.net) + '</span>' +
                 '<button type="button" class="btn btn-secondary btn-sm" data-action="view-marker-stats" data-marker-id="' + escapeHtml(m.id) + '">Filter</button>' +
-                '<button type="button" class="group-mini-btn" data-action="delete-marker" data-marker-id="' + escapeHtml(m.id) + '" title="Delete marker" aria-label="Delete marker">✕</button>' +
+                '<button type="button" class="group-mini-btn" data-action="delete-marker" data-marker-id="' + escapeHtml(m.id) + '" title="Delete marker (tap twice)" aria-label="Delete marker ' + escapeHtml(m.name) + '">✕</button>' +
               '</div>' +
             '</div>'
           );
@@ -3605,6 +3606,10 @@
           var deltaBadge = '';
           if (l.type === 'marker') {
             deltaBadge = '<span class="log-delta" style="color: var(--marker);">⚑ Marker</span>';
+          } else if (l.type === 'baseline') {
+            deltaBadge = '<span class="log-delta" style="color: var(--accent);">Opening balance</span>';
+          } else if (l.type === 'manual') {
+            deltaBadge = '<span class="log-delta" style="color: var(--marker);">Adjustment ' + formatSigned(d) + ' pt' + (Math.abs(d) === 1 ? '' : 's') + '</span>';
           } else if (d > 0) {
             deltaBadge = '<span class="log-delta" style="color: var(--earn);">+' + d + ' pt' + (d === 1 ? '' : 's') + '</span>';
           } else if (d < 0) {
@@ -3641,7 +3646,7 @@
         var index = state.logs.findIndex(function (l) { return l.id === logId; });
         if (index === -1) return;
         var log = state.logs[index];
-        if (log.type !== 'counter' && log.type !== 'manual' && log.type !== 'marker') return;
+        if (log.type !== 'counter' && log.type !== 'manual' && log.type !== 'baseline' && log.type !== 'marker') return;
 
         cloneForUndo('Deleted: ' + (log.counterName || 'Activity'));
 
@@ -3675,7 +3680,7 @@
           if (counter && counter.lifetimeTracking && Number.isSafeInteger(counter.lifetimeCount)) {
             counter.lifetimeCount = Math.max(0, counter.lifetimeCount - tapDelta);
           }
-        } else if (log.type === 'manual') {
+        } else if (log.type === 'manual' || log.type === 'baseline') {
           scoreChange = -(Number(log.scoreDelta) || 0);
         } else {
           state.markers = state.markers.filter(function (m) { return m.id !== log.markerId; });
@@ -3695,6 +3700,67 @@
         triggerHaptic(20);
         saveState();
         renderAll(scoreChange !== 0);
+      }
+
+      /* ----------------------------------------------------------------------
+         Marker Deletion (requires two deliberate taps)
+         ---------------------------------------------------------------------- */
+      var MARKER_DELETE_CONFIRM_MS = 4000;
+      var MARKER_DELETE_MIN_GAP_MS = 600;
+      var armedMarkerDelete = null;
+
+      function disarmMarkerDelete() {
+        if (!armedMarkerDelete) return;
+        clearTimeout(armedMarkerDelete.timer);
+        var button = armedMarkerDelete.button;
+        if (button.isConnected) {
+          button.classList.remove('marker-delete-armed');
+          button.innerHTML = armedMarkerDelete.html;
+          button.setAttribute('aria-label', armedMarkerDelete.label);
+        }
+        armedMarkerDelete = null;
+      }
+
+      // The first tap arms the button; only a second tap on the same button, after a short pause, confirms.
+      // The pause stops an accidental double-tap from deleting a marker.
+      function confirmMarkerDelete(button, markerId) {
+        if (armedMarkerDelete && armedMarkerDelete.button === button && armedMarkerDelete.markerId === markerId) {
+          if (Date.now() - armedMarkerDelete.armedAt < MARKER_DELETE_MIN_GAP_MS) return false;
+          disarmMarkerDelete();
+          return true;
+        }
+        disarmMarkerDelete();
+        armedMarkerDelete = {
+          button: button,
+          markerId: markerId,
+          html: button.innerHTML,
+          label: button.getAttribute('aria-label') || '',
+          armedAt: Date.now(),
+          timer: setTimeout(disarmMarkerDelete, MARKER_DELETE_CONFIRM_MS)
+        };
+        button.classList.add('marker-delete-armed');
+        button.textContent = 'Delete?';
+        button.setAttribute('aria-label', 'Tap again to delete this marker');
+        triggerHaptic(10);
+        return false;
+      }
+
+      function deleteMarker(markerId) {
+        var markerLog = state.logs.find(function (l) { return l.type === 'marker' && l.markerId === markerId; });
+        if (markerLog) {
+          deleteLogEntry(markerLog.id);
+          return;
+        }
+        var marker = state.markers.find(function (m) { return m.id === markerId; });
+        if (!marker) return;
+        cloneForUndo('Deleted: Marker: ' + marker.name);
+        state.markers = state.markers.filter(function (m) { return m.id !== markerId; });
+        if (state.selectedMarkerId === markerId) {
+          state.selectedMarkerId = state.markers.length ? state.markers[state.markers.length - 1].id : '';
+        }
+        triggerHaptic(20);
+        saveState();
+        renderAll(false);
       }
 
       /* ----------------------------------------------------------------------
@@ -3844,14 +3910,17 @@
         var delta = newScore - state.totalScore;
         if (delta === 0) return;
 
+        var isOpeningBalance = !state.logs.some(function (log) {
+          return log.type === 'counter' || log.type === 'manual' || log.type === 'baseline';
+        });
         cloneForUndo('Score set to ' + formatPlainSigned(newScore));
         state.totalScore = newScore;
         state.logs.push({
           id: uid('log'),
           timestamp: new Date().toISOString(),
-          type: 'manual',
-          counterName: 'Manual Score Adjustment',
-          groupName: 'Manual',
+          type: isOpeningBalance ? 'baseline' : 'manual',
+          counterName: isOpeningBalance ? 'Opening Balance' : 'Manual Score Adjustment',
+          groupName: isOpeningBalance ? 'Starting Score' : 'Manual',
           counterDelta: 0,
           scoreDelta: delta,
           mode: delta >= 0 ? 'earn' : 'consume',
@@ -3909,7 +3978,10 @@
           } else if (action === 'open-new-marker') {
             openMarkerModal();
           } else if (action === 'delete-log') {
-            deleteLogEntry(target.dataset.logId);
+            var logToDelete = state.logs.find(function (l) { return l.id === target.dataset.logId; });
+            if (!logToDelete || logToDelete.type !== 'marker' || confirmMarkerDelete(target, logToDelete.markerId)) {
+              deleteLogEntry(target.dataset.logId);
+            }
           } else if (action === 'perform-undo') {
             performUndo();
           } else if (action === 'close-modal') {
@@ -4004,9 +4076,9 @@
             saveState();
             renderStatsView();
           } else if (action === 'delete-marker') {
-            state.markers = state.markers.filter(function (m) { return m.id !== target.dataset.markerId; });
-            saveState();
-            renderAll(false);
+            if (confirmMarkerDelete(target, target.dataset.markerId)) {
+              deleteMarker(target.dataset.markerId);
+            }
           } else if (action === 'export-json') {
             var statusEl = document.getElementById('backupStatusMsg');
             try {
@@ -4032,10 +4104,6 @@
               statusEl.textContent = 'Export failed: ' + err.message;
               statusEl.className = 'status-msg show err';
             }
-          } else if (action === 'download-icon-svg') {
-            downloadIconSvgFile();
-          } else if (action === 'copy-icon-svg') {
-            copyIconSvgMarkup();
           } else if (action === 'prompt-load-demo') {
             document.getElementById('confirmPromptText').textContent = 'Replace current data with sample groups, markers & activity?';
             document.getElementById('dataResetConfirmBox').style.display = 'block';
@@ -4277,7 +4345,12 @@
         bindEvents();
         window.setInterval(renderBackupStatus, 60000);
         document.addEventListener('visibilitychange', function () {
-          if (!document.hidden) renderBackupStatus();
+          if (document.hidden) return;
+          syncStateFromStorage(readRawStorage());
+          renderBackupStatus();
+        });
+        window.addEventListener('storage', function (e) {
+          if (e.key === STORAGE_KEY) syncStateFromStorage(e.newValue);
         });
         renderAll(false);
         switchView(state.activeView || 'counters');
@@ -4316,15 +4389,6 @@
             });
         });
       }
-
-      // Handle install prompt
-      let deferredPrompt;
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredPrompt = e;
-        // Show install button if needed
-        console.log('📱 Install prompt ready');
-      });
     })();
   </script>
 </body>
