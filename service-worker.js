@@ -1,7 +1,7 @@
 // ScorePulse Service Worker
 // Enables offline functionality and caching
 
-const CACHE_NAME = 'scorepulse-v1.7.18';
+const CACHE_NAME = 'scorepulse-v1.8.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

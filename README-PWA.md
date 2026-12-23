@@ -1,5 +1,17 @@
 # 📱 ScorePulse PWA - Complete Conversion Guide
 
+## v1.8.1 - Longer Activity Log
+
+The Stats Activity Log shows the latest 50 changes, regardless of the selected
+period.
+
+## v1.8.0 - New period insights
+
+The Stats view now shows the highest and lowest net points recorded on a single
+day and the counter contributing the most net points within the selected period.
+These insights follow the existing charts' scoring rules and exclude manual
+score adjustments.
+
 ## v1.7.18 - Opening score and manual adjustments
 
 The first manual total is now treated as an opening balance instead of earned
